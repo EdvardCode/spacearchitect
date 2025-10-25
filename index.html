@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Космический Архитектор</title>
+    <style>
+        /* ==================== БАЗОВЫЕ СТИЛИ ==================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #0a0a1a;
+            color: #fff;
+        }
+
+        /* ==================== АНИМИРОВАННЫЙ ЗВЕЗДНЫЙ ФОН ==================== */
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: linear-gradient(to bottom, #0a0a1a 0%, #1a1a3a 100%);
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle linear infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* ==================== ОСНОВНОЙ КОНТЕЙНЕР ==================== */
+        #game-container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* ==================== ЗАГОЛОВОК ==================== */
+        #header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            text-align: center;
+            background: rgba(10, 10, 26, 0.95);
+            border-bottom: 2px solid rgba(100, 100, 255, 0.4);
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #header h1 {
+            font-size: 2em;
+            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        #stats {
+            font-size: 0.95em;
+            color: #aaa;
+        }
+
+        #stats span {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        /* ==================== ЛЕВАЯ ПАНЕЛЬ ==================== */
+        #sidebar {
+            width: 300px;
+            background: rgba(20, 20, 40, 0.95);
+            border-right: 2px solid rgba(100, 100, 255, 0.4);
+            overflow-y: auto;
+            padding: 20px;
+            margin-top: 100px;
+            height: calc(100vh - 100px);
+        }
+
+        #sidebar h2 {
+            margin-bottom: 20px;
+            font-size: 1.3em;
+            color: #667eea;
+            text-align: center;
+        }
+
+        #elements-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* ==================== КАРТОЧКИ ЭЛЕМЕНТОВ ==================== */
+        .element-card {
+            padding: 14px;
+            background: rgba(50, 50, 100, 0.6);
+            border: 2px solid rgba(100, 100, 255, 0.4);
+            border-radius: 10px;
+            cursor: grab;
+            transition: all 0.3s;
+            position: relative;
+            font-size: 1.05em;
+        }
+
+        .element-card:hover {
+            background: rgba(70, 70, 120, 0.9);
+            border-color: rgba(150, 150, 255, 0.9);
+            transform: translateX(8px);
+            box-shadow: 0 4px 15px rgba(100, 100, 255, 0.3);
+        }
+
+        .element-card.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .element-card.new {
+            animation: newElementPulse 0.8s;
+        }
+
+        @keyframes newElementPulse {
+            0% { transform: scale(0.8); background: rgba(100, 255, 100, 0.4); }
+            50% { transform: scale(1.1); background: rgba(100, 255, 100, 0.6); }
+            100% { transform: scale(1); background: rgba(50, 50, 100, 0.6); }
+        }
+
+        /* ==================== ВСПЛЫВАЮЩИЕ ПОДСКАЗКИ ==================== */
+        .tooltip {
+            position: absolute;
+            left: calc(100% + 20px);
+            top: 50%;
+            transform: translateY(-50%);
+            padding: 12px 16px;
+            background: rgba(30, 30, 60, 0.98);
+            border: 2px solid rgba(100, 100, 255, 0.7);
+            border-radius: 10px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s;
+            z-index: 1000;
+            font-size: 0.85em;
+            max-width: 350px;
+            white-space: normal;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+        }
+
+        .element-card:hover .tooltip {
+            opacity: 1;
+            transform: translateY(-50%) translateX(5px);
+        }
+
+        /* ==================== РАБОЧАЯ ОБЛАСТЬ ==================== */
+        #workspace {
+            flex: 1;
+            position: relative;
+            margin-top: 100px;
+            overflow: hidden;
+            background: rgba(10, 10, 30, 0.3);
+        }
+
+        .workspace-element {
+            position: absolute;
+            padding: 14px 18px;
+            background: rgba(50, 50, 100, 0.85);
+            border: 2px solid rgba(100, 100, 255, 0.6);
+            border-radius: 12px;
+            cursor: grab;
+            user-select: none;
+            transition: all 0.2s;
+            font-size: 1.1em;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .workspace-element:hover {
+            background: rgba(70, 70, 120, 0.95);
+            border-color: rgba(150, 150, 255, 1);
+            box-shadow: 0 6px 25px rgba(100, 100, 255, 0.6);
+            transform: scale(1.05);
+        }
+
+        .workspace-element.dragging {
+            cursor: grabbing;
+            opacity: 0.9;
+            z-index: 1000;
+            transform: scale(1.1);
+        }
+
+        /* ==================== АНИМАЦИЯ УСПЕШНОГО КОМБИНИРОВАНИЯ ==================== */
+        @keyframes combineSuccess {
+            0% { 
+                transform: scale(1) rotate(0deg); 
+                opacity: 1;
+            }
+            50% { 
+                transform: scale(1.5) rotate(180deg); 
+                opacity: 0.7;
+            }
+            100% { 
+                transform: scale(0) rotate(360deg); 
+                opacity: 0;
+            }
+        }
+
+        .combining {
+            animation: combineSuccess 0.6s forwards;
+        }
+
+        /* ==================== АНИМАЦИЯ НЕУДАЧНОЙ ПОПЫТКИ ==================== */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-8px); }
+            20%, 40%, 60%, 80% { transform: translateX(8px); }
+        }
+
+        .shake {
+            animation: shake 0.5s;
+            border-color: rgba(255, 100, 100, 0.8);
+        }
+
+        /* ==================== АНИМАЦИЯ ПОЯВЛЕНИЯ НОВОГО ЭЛЕМЕНТА ==================== */
+        @keyframes sparkle {
+            0% {
+                transform: scale(0) rotate(0deg);
+                opacity: 0;
+                filter: brightness(2);
+            }
+            50% {
+                transform: scale(1.4) rotate(180deg);
+                opacity: 1;
+                filter: brightness(1.5);
+            }
+            100% {
+                transform: scale(1) rotate(360deg);
+                opacity: 1;
+                filter: brightness(1);
+            }
+        }
+
+        .sparkle {
+            animation: sparkle 0.7s;
+        }
+
+        /* ==================== ЭФФЕКТ ВСПЫШКИ ==================== */
+        .flash {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(150,150,255,0.6) 30%, rgba(100,100,255,0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: flashEffect 0.7s;
+            z-index: 999;
+        }
+
+        @keyframes flashEffect {
+            0% { 
+                transform: scale(0); 
+                opacity: 1;
+            }
+            50% {
+                transform: scale(2);
+                opacity: 0.8;
+            }
+            100% { 
+                transform: scale(4); 
+                opacity: 0;
+            }
+        }
+
+        /* ==================== КНОПКА СБРОСА ==================== */
+        #reset-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 14px 28px;
+            background: rgba(200, 50, 50, 0.85);
+            border: 2px solid rgba(255, 100, 100, 0.7);
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            font-size: 1.05em;
+            transition: all 0.3s;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            font-weight: bold;
+        }
+
+        #reset-btn:hover {
+            background: rgba(220, 70, 70, 1);
+            transform: scale(1.08);
+            box-shadow: 0 6px 20px rgba(255, 50, 50, 0.5);
+        }
+
+        #reset-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* ==================== СКРОЛЛБАР ==================== */
+        #sidebar::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        #sidebar::-webkit-scrollbar-track {
+            background: rgba(30, 30, 60, 0.5);
+            border-radius: 5px;
+        }
+
+        #sidebar::-webkit-scrollbar-thumb {
+            background: rgba(100, 100, 255, 0.6);
+            border-radius: 5px;
+        }
+
+        #sidebar::-webkit-scrollbar-thumb:hover {
+            background: rgba(120, 120, 255, 0.8);
+        }
+
+        /* ==================== ПОДСКАЗКА ДЛЯ НАЧАЛА ИГРЫ ==================== */
+        #welcome-hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 30px;
+            background: rgba(30, 30, 60, 0.95);
+            border: 3px solid rgba(100, 100, 255, 0.7);
+            border-radius: 15px;
+            text-align: center;
+            max-width: 500px;
+            z-index: 50;
+            animation: fadeIn 1s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        #welcome-hint h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        #welcome-hint p {
+            color: #ccc;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        #welcome-hint button {
+            margin-top: 20px;
+            padding: 10px 24px;
+            background: rgba(100, 100, 255, 0.8);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        #welcome-hint button:hover {
+            background: rgba(120, 120, 255, 1);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <!-- Звездный фон -->
+    <div id="starfield"></div>
+
+    <!-- Заголовок -->
+    <div id="header">
+        <h1>🌌 Космический Архитектор 🌌</h1>
+        <div id="stats">
+            Открыто элементов: <span id="discovered-count">4</span> / <span id="total-count">57</span>
+        </div>
+    </div>
+
+    <!-- Основной контейнер игры -->
+    <div id="game-container">
+        <!-- Левая панель с открытыми элементами -->
+        <div id="sidebar">
+            <h2>📚 Открытые элементы</h2>
+            <div id="elements-list"></div>
+        </div>
+
+        <!-- Рабочая область -->
+        <div id="workspace"></div>
+    </div>
+
+    <!-- Приветственная подсказка -->
+    <div id="welcome-hint" style="display: none;">
+        <h3>Добро пожаловать!</h3>
+        <p>🎯 Перетаскивайте элементы из левой панели в рабочую область</p>
+        <p>🔄 Соединяйте элементы, перемещая их рядом друг с другом</p>
+        <p>✨ Открывайте новые элементы и исследуйте космос!</p>
+        <button onclick="closeHint()">Начать игру</button>
+    </div>
+
+    <!-- Кнопка сброса -->
+    <button id="reset-btn" onclick="resetGame()">🔄 Начать заново</button>
+
+    <script>
+        // ==================== ДАННЫЕ ИГРЫ ====================
+        
+        // Рецепты комбинаций
+        const recipes = {
+            // Основы
+            'Пространство+Время': 'Пространство-Время',
+            'Время+Пространство': 'Пространство-Время',
+            'Энергия+Материя': 'Кварк',
+            'Материя+Энергия': 'Кварк',
+            
+            // Частицы и Атомы
+            'Кварк+Кварк': 'Протон',
+            'Протон+Энергия': 'Нейтрон',
+            'Энергия+Протон': 'Нейтрон',
+            'Протон+Нейтрон': 'Ядро Атома',
+            'Нейтрон+Протон': 'Ядро Атома',
+            'Ядро Атома+Энергия': 'Атом Водорода',
+            'Энергия+Ядро Атома': 'Атом Водорода',
+            'Атом Водорода+Атом Водорода': 'Гелий',
+            
+            // Космос
+            'Материя+Материя': 'Пыль',
+            'Пыль+Пространство-Время': 'Гравитация',
+            'Пространство-Время+Пыль': 'Гравитация',
+            'Гравитация+Атом Водорода': 'Туманность',
+            'Атом Водорода+Гравитация': 'Туманность',
+            'Туманность+Время': 'Звезда',
+            'Время+Туманность': 'Звезда',
+            'Звезда+Время': 'Сверхновая',
+            'Время+Звезда': 'Сверхновая',
+            'Сверхновая+Гравитация': 'Черная Дыра',
+            'Гравитация+Сверхновая': 'Черная Дыра',
+            'Сверхновая+Пыль': 'Тяжелые Элементы',
+            'Пыль+Сверхновая': 'Тяжелые Элементы',
+            'Звезда+Звезда': 'Галактика',
+            
+            // Планеты и Жизнь
+            'Гравитация+Пыль': 'Астероид',
+            'Пыль+Гравитация': 'Астероид',
+            'Астероид+Астероид': 'Планета',
+            'Тяжелые Элементы+Атом Водорода': 'Вода',
+            'Атом Водорода+Тяжелые Элементы': 'Вода',
+            'Планета+Вода': 'Океан',
+            'Вода+Планета': 'Океан',
+            'Планета+Гелий': 'Атмосфера',
+            'Гелий+Планета': 'Атмосфера',
+            'Океан+Энергия': 'Жизнь',
+            'Энергия+Океан': 'Жизнь',
+            
+            // Эволюция
+            'Жизнь+Время': 'Эволюция',
+            'Время+Жизнь': 'Эволюция',
+            'Жизнь+Планета': 'Земля',
+            'Планета+Жизнь': 'Земля',
+            'Эволюция+Жизнь': 'Бактерия',
+            'Жизнь+Эволюция': 'Бактерия',
+            'Бактерия+Вода': 'Водоросль',
+            'Вода+Бактерия': 'Водоросль',
+            'Водоросль+Земля': 'Растение',
+            'Земля+Водоросль': 'Растение',
+            'Эволюция+Бактерия': 'Рыба',
+            'Бактерия+Эволюция': 'Рыба',
+            'Рыба+Земля': 'Амфибия',
+            'Земля+Рыба': 'Амфибия',
+            'Амфибия+Время': 'Рептилия',
+            'Время+Амфибия': 'Рептилия',
+            'Рептилия+Эволюция': 'Млекопитающее',
+            'Эволюция+Рептилия': 'Млекопитающее',
+            
+            // Цивилизация
+            'Млекопитающее+Эволюция': 'Человек',
+            'Эволюция+Млекопитающее': 'Человек',
+            'Человек+Человек': 'Общество',
+            'Человек+Материя': 'Камень',
+            'Материя+Человек': 'Камень',
+            'Человек+Камень': 'Инструмент',
+            'Камень+Человек': 'Инструмент',
+            'Инструмент+Человек': 'Строитель',
+            'Человек+Инструмент': 'Строитель',
+            'Строитель+Камень': 'Дом',
+            'Камень+Строитель': 'Дом',
+            'Дом+Дом': 'Город',
+            
+            // Технологии
+            'Инструмент+Тяжелые Элементы': 'Металл',
+            'Тяжелые Элементы+Инструмент': 'Металл',
+            'Энергия+Металл': 'Электричество',
+            'Металл+Энергия': 'Электричество',
+            'Электричество+Человек': 'Ученый',
+            'Человек+Электричество': 'Ученый',
+            'Ученый+Электричество': 'Компьютер',
+            'Электричество+Ученый': 'Компьютер',
+            'Компьютер+Компьютер': 'Интернет',
+            'Ученый+Жизнь': 'ИИ',
+            'Жизнь+Ученый': 'ИИ',
+            
+            // Философия
+            'Человек+Энергия': 'Мысль',
+            'Энергия+Человек': 'Мысль',
+            'Мысль+Мысль': 'Идея',
+            'Человек+Идея': 'Философия',
+            'Идея+Человек': 'Философия'
+        };
+
+        // Иконки элементов
+        const elementIcons = {
+            'Энергия': '💧',
+            'Пространство': '🌌',
+            'Материя': '🧱',
+            'Время': '⏳',
+            'Пространство-Время': '💫',
+            'Кварк': '✨',
+            'Протон': '🔵',
+            'Нейтрон': '⚪',
+            'Ядро Атома': '⚛️',
+            'Атом Водорода': 'H',
+            'Гелий': 'He',
+            'Пыль': '☁️',
+            'Гравитация': '🌀',
+            'Туманность': '🌠',
+            'Звезда': '⭐',
+            'Сверхновая': '💥',
+            'Черная Дыра': '⚫',
+            'Тяжелые Элементы': '🔩',
+            'Галактика': '🌌',
+            'Астероид': '☄️',
+            'Планета': '🌎',
+            'Вода': '💧',
+            'Океан': '🌊',
+            'Атмосфера': '💨',
+            'Жизнь': '🦠',
+            'Эволюция': '🧬',
+            'Земля': '🌍',
+            'Бактерия': '🔬',
+            'Водоросль': '🌿',
+            'Растение': '🌱',
+            'Рыба': '🐟',
+            'Амфибия': '🦎',
+            'Рептилия': '🐊',
+            'Млекопитающее': '🐾',
+            'Человек': '🧑',
+            'Общество': '👨‍👩‍👧‍👦',
+            'Камень': '🗿',
+            'Инструмент': '🔨',
+            'Строитель': '👷',
+            'Дом': '🏠',
+            'Город': '🏙️',
+            'Металл': '⚙️',
+            'Электричество': '⚡',
+            'Ученый': '🧑‍🔬',
+            'Компьютер': '💻',
+            'Интернет': '🌐',
+            'ИИ': '🤖',
+            'Мысль': '💡',
+            'Идея': '💭',
+            'Философия': '📜'
+        };
+
+        // Факты об элементах
+        const elementFacts = {
+            'Энергия': 'Энергия и материя взаимозаменяемы согласно формуле E=mc²',
+            'Пространство': 'Наблюдаемая Вселенная содержит около 2 триллионов галактик',
+            'Материя': 'Обычная материя составляет лишь 5% от всей Вселенной',
+            'Время': 'Из-за гравитации время на вершине горы идет чуть-чуть быстрее, чем у ее подножия',
+            'Пространство-Время': 'Ткань пространства-времени искривляется массивными объектами',
+            'Кварк': 'Кварки никогда не существуют поодиночке в природе',
+            'Протон': 'Протон состоит из двух верхних и одного нижнего кварка',
+            'Нейтрон': 'Свободный нейтрон распадается примерно за 15 минут',
+            'Ядро Атома': 'Ядро атома занимает лишь 0.0001% его объема',
+            'Атом Водорода': 'Водород — самый распространенный элемент во Вселенной (75%)',
+            'Гелий': 'Гелий был открыт на Солнце раньше, чем на Земле',
+            'Пыль': 'Космическая пыль — строительный материал планет и звезд',
+            'Гравитация': 'Гравитация искривляет свет и замедляет время',
+            'Туманность': 'Туманности — звездные ясли, где рождаются новые звезды',
+            'Звезда': 'Каждую секунду Солнце превращает 4 млн тонн материи в энергию',
+            'Сверхновая': 'Сверхновая за секунды выделяет больше энергии, чем Солнце за всю жизнь',
+            'Черная Дыра': 'Если бы Земля сжалась до размера арахиса, она бы стала черной дырой',
+            'Тяжелые Элементы': 'Все тяжелые элементы созданы в недрах умирающих звезд',
+            'Галактика': 'В нашей галактике Млечный Путь около 400 миллиардов звезд',
+            'Астероид': 'Между Марсом и Юпитером находится пояс из миллионов астероидов',
+            'Планета': 'Существуют планеты, полностью покрытые алмазами',
+            'Вода': 'Вода старше Солнца — она образовалась в межзвездном пространстве',
+            'Океан': 'Мы исследовали лишь 5% земных океанов',
+            'Атмосфера': 'Атмосфера Земли простирается на 10 000 км в космос',
+            'Жизнь': 'Первая жизнь на Земле появилась около 3.5 миллиардов лет назад',
+            'Эволюция': 'Эволюция — не случайный процесс, а естественный отбор',
+            'Земля': 'Земля — единственная известная планета с жизнью',
+            'Бактерия': 'Бактерии существовали миллиарды лет до появления других форм жизни',
+            'Водоросль': 'Водоросли производят около 70% кислорода на Земле',
+            'Растение': 'Растения общаются друг с другом через подземные грибные сети',
+            'Рыба': 'Некоторые виды рыб существовали еще во времена динозавров',
+            'Амфибия': 'Амфибии были первыми позвоночными, вышедшими на сушу',
+            'Рептилия': 'Рептилии пережили динозавров и живут до сих пор',
+            'Млекопитающее': 'Млекопитающие появились около 200 миллионов лет назад',
+            'Человек': 'В теле человека больше бактериальных клеток, чем человеческих',
+            'Общество': 'Человек — единственный вид, создавший глобальное общество',
+            'Камень': 'Древние люди использовали камни как первые инструменты 2.6 млн лет назад',
+            'Инструмент': 'Использование инструментов отличает человека от большинства животных',
+            'Строитель': 'Первые постройки человека появились около 10 000 лет назад',
+            'Дом': 'Дом защищал первых людей от хищников и непогоды',
+            'Город': 'Первые города появились в Месопотамии около 6000 лет назад',
+            'Металл': 'Бронзовый век начался около 3300 года до нашей эры',
+            'Электричество': 'Молния — это природное электричество мощностью до 1 миллиарда вольт',
+            'Ученый': 'Научный метод революционизировал наше понимание мира',
+            'Компьютер': 'Первый компьютер ENIAC занимал целую комнату и весил 27 тонн',
+            'Интернет': 'Первое сообщение в интернете было отправлено в 1969 году',
+            'ИИ': 'Искусственный интеллект может превзойти человеческий интеллект в будущем',
+            'Мысль': 'Человеческий мозг генерирует около 70 000 мыслей в день',
+            'Идея': 'Одна хорошая идея может изменить весь мир',
+            'Философия': 'Философия задает фундаментальные вопросы о смысле существования'
+        };
+
+        // Начальные элементы
+        const startingElements = ['Энергия', 'Пространство', 'Материя', 'Время'];
+
+        // ==================== СОСТОЯНИЕ ИГРЫ ====================
+        
+        let discoveredElements = new Set(startingElements);
+        let workspaceElements = [];
+        let draggedElement = null;
+        let dragOffset = { x: 0, y: 0 };
+        let isFirstTime = false;
+
+        // ==================== ИНИЦИАЛИЗАЦИЯ ====================
+        
+        function init() {
+            createStarfield();
+            loadGame();
+            updateSidebar();
+            updateStats();
+            
+            // Показать подсказку при первом запуске
+            if (isFirstTime) {
+                document.getElementById('welcome-hint').style.display = 'block';
+            }
+            
+            // Обработчики для workspace
+            const workspace = document.getElementById('workspace');
+            workspace.addEventListener('mouseup', handleWorkspaceMouseUp);
+            workspace.addEventListener('mousemove', handleWorkspaceMouseMove);
+            
+            // Предотвращение стандартного drag-and-drop
+            document.addEventListener('dragover', (e) => e.preventDefault());
+        }
+
+        // Создание звездного фона
+        function createStarfield() {
+            const starfield = document.getElementById('starfield');
+            const starCount = 250;
+            
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                const size = Math.random() * 3 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.animationDuration = (Math.random() * 4 + 2) + 's';
+                star.style.animationDelay = Math.random() * 4 + 's';
+                starfield.appendChild(star);
+            }
+        }
+
+        function closeHint() {
+            document.getElementById('welcome-hint').style.display = 'none';
+        }
+
+        // ==================== SIDEBAR ====================
+        
+        function updateSidebar() {
+            const elementsList = document.getElementById('elements-list');
+            elementsList.innerHTML = '';
+            
+            // Сортировка элементов по порядку открытия
+            const sortedElements = Array.from(discoveredElements);
+            
+            sortedElements.forEach(element => {
+                const card = createElementCard(element);
+                elementsList.appendChild(card);
+            });
+        }
+
+        function createElementCard(elementName) {
+            const card = document.createElement('div');
+            card.className = 'element-card';
+            card.draggable = true;
+            
+            const icon = elementIcons[elementName] || '❓';
+            const fact = elementFacts[elementName] || 'Удивительный элемент!';
+            
+            card.innerHTML = `
+                ${icon} ${elementName}
+                <div class="tooltip">${fact}</div>
+            `;
+            
+            // Drag из sidebar
+            card.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('elementName', elementName);
+                card.classList.add('dragging');
+            });
+            
+            card.addEventListener('dragend', (e) => {
+                card.classList.remove('dragging');
+            });
+            
+            // Клик для добавления в workspace
+            card.addEventListener('click', (e) => {
+                if (!e.target.classList.contains('tooltip')) {
+                    addToWorkspace(elementName, null, null);
+                }
+            });
+            
+            return card;
+        }
+
+        // ==================== WORKSPACE ====================
+        
+        function addToWorkspace(elementName, x, y) {
+            const workspace = document.getElementById('workspace');
+            const rect = workspace.getBoundingClientRect();
+            
+            // Случайная позиция, если не указана
+            if (x === null || y === null) {
+                x = Math.random() * (rect.width - 200) + 100;
+                y = Math.random() * (rect.height - 100) + 50;
+            }
+            
+            const element = {
+                name: elementName,
+                x: x,
+                y: y,
+                id: Date.now() + Math.random()
+            };
+            
+            workspaceElements.push(element);
+            renderWorkspace();
+            saveGame();
+        }
+
+        function renderWorkspace() {
+            const workspace = document.getElementById('workspace');
+            workspace.innerHTML = '';
+            
+            workspaceElements.forEach(element => {
+                const div = createWorkspaceElement(element);
+                workspace.appendChild(div);
+            });
+        }
+
+        function createWorkspaceElement(element) {
+            const div = document.createElement('div');
+            div.className = 'workspace-element';
+            div.style.left = element.x + 'px';
+            div.style.top = element.y + 'px';
+            div.dataset.id = element.id;
+            
+            const icon = elementIcons[element.name] || '❓';
+            div.innerHTML = `${icon} ${element.name}`;
+            
+            div.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                startDragging(element, e);
+            });
+            
+            // Анимация для новых элементов
+            if (element.isNew) {
+                div.classList.add('sparkle');
+                delete element.isNew;
+            }
+            
+            return div;
+        }
+
+        function startDragging(element, e) {
+            draggedElement = element;
+            const div = document.querySelector(`[data-id="${element.id}"]`);
+            div.classList.add('dragging');
+            
+            const workspace = document.getElementById('workspace');
+            const rect = workspace.getBoundingClientRect();
+            
+            dragOffset.x = e.clientX - rect.left - element.x;
+            dragOffset.y = e.clientY - rect.top - element.y;
+        }
+
+        function handleWorkspaceMouseMove(e) {
+            if (!draggedElement) return;
+            
+            const workspace = document.getElementById('workspace');
+            const rect = workspace.getBoundingClientRect();
+            
+            draggedElement.x = e.clientX - rect.left - dragOffset.x;
+            draggedElement.y = e.clientY - rect.top - dragOffset.y;
+            
+            // Ограничение по границам
+            draggedElement.x = Math.max(0, Math.min(draggedElement.x, rect.width - 150));
+            draggedElement.y = Math.max(0, Math.min(draggedElement.y, rect.height - 50));
+            
+            renderWorkspace();
+        }
+
+        function handleWorkspaceMouseUp(e) {
+            if (!draggedElement) return;
+            
+            const div = document.querySelector(`[data-id="${draggedElement.id}"]`);
+            if (div) div.classList.remove('dragging');
+            
+            // Проверка комбинации
+            checkCombination(draggedElement);
+            
+            draggedElement = null;
+            saveGame();
+        }
+
+        // ==================== КОМБИНИРОВАНИЕ ====================
+        
+        function checkCombination(element1) {
+            for (let element2 of workspaceElements) {
+                if (element1.id === element2.id) continue;
+                
+                const distance = Math.sqrt(
+                    Math.pow(element1.x - element2.x, 2) + 
+                    Math.pow(element1.y - element2.y, 2)
+                );
+                
+                if (distance < 80) {
+                    const result = tryCombine(element1.name, element2.name);
+                    
+                    if (result) {
+                        performCombination(element1, element2, result);
+                        return;
+                    } else {
+                        showFailedCombination(element2);
+                    }
+                }
+            }
+        }
+
+        function tryCombine(name1, name2) {
+            const key = `${name1}+${name2}`;
+            return recipes[key] || null;
+        }
+
+        function performCombination(element1, element2, resultName) {
+            // Эффект вспышки
+            createFlash((element1.x + element2.x) / 2, (element1.y + element2.y) / 2);
+            
+            // Анимация исчезновения
+            const div1 = document.querySelector(`[data-id="${element1.id}"]`);
+            const div2 = document.querySelector(`[data-id="${element2.id}"]`);
+            
+            if (div1) div1.classList.add('combining');
+            if (div2) div2.classList.add('combining');
+            
+            setTimeout(() => {
+                // Удалить исходные элементы
+                workspaceElements = workspaceElements.filter(
+                    el => el.id !== element1.id && el.id !== element2.id
+                );
+                
+                // Добавить новый элемент
+                const newElement = {
+                    name: resultName,
+                    x: (element1.x + element2.x) / 2,
+                    y: (element1.y + element2.y) / 2,
+                    id: Date.now() + Math.random(),
+                    isNew: true
+                };
+                
+                workspaceElements.push(newElement);
+                
+                // Проверка на новый элемент
+                const wasNew = !discoveredElements.has(resultName);
+                discoveredElements.add(resultName);
+                
+                renderWorkspace();
+                updateSidebar();
+                updateStats();
+                saveGame();
+                
+                // Подсветка нового элемента
+                if (wasNew) {
+                    highlightNewElement(resultName);
+                }
+            }, 600);
+        }
+
+        function showFailedCombination(element) {
+            const div = document.querySelector(`[data-id="${element.id}"]`);
+            if (div) {
+                div.classList.add('shake');
+                setTimeout(() => {
+                    div.classList.remove('shake');
+                }, 500);
+            }
+        }
+
+        function createFlash(x, y) {
+            const workspace = document.getElementById('workspace');
+            const flash = document.createElement('div');
+            flash.className = 'flash';
+            flash.style.left = (x - 60) + 'px';
+            flash.style.top = (y - 60) + 'px';
+            workspace.appendChild(flash);
+            
+            setTimeout(() => {
+                flash.remove();
+            }, 700);
+        }
+
+        function highlightNewElement(elementName) {
+            setTimeout(() => {
+                const cards = document.querySelectorAll('.element-card');
+                cards.forEach(card => {
+                    if (card.textContent.includes(elementName)) {
+                        card.classList.add('new');
+                        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        setTimeout(() => {
+                            card.classList.remove('new');
+                        }, 800);
+                    }
+                });
+            }, 100);
+        }
+
+        // ==================== СТАТИСТИКА ====================
+        
+        function updateStats() {
+            const totalElements = Object.keys(elementIcons).length;
+            document.getElementById('discovered-count').textContent = discoveredElements.size;
+            document.getElementById('total-count').textContent = totalElements;
+        }
+
+        // ==================== СОХРАНЕНИЕ/ЗАГРУЗКА ====================
+        
+        function saveGame() {
+            const gameState = {
+                discovered: Array.from(discoveredElements),
+                workspace: workspaceElements
+            };
+            localStorage.setItem('cosmicArchitect', JSON.stringify(gameState));
+        }
+
+        function loadGame() {
+            const saved = localStorage.getItem('cosmicArchitect');
+            
+            if (saved) {
+                try {
+                    const gameState = JSON.parse(saved);
+                    discoveredElements = new Set(gameState.discovered);
+                    workspaceElements = gameState.workspace || [];
+                    renderWorkspace();
+                    isFirstTime = false;
+                } catch (e) {
+                    console.error('Ошибка загрузки:', e);
+                    resetToDefaults();
+                }
+            } else {
+                resetToDefaults();
+                isFirstTime = true;
+            }
+        }
+
+        function resetToDefaults() {
+            discoveredElements = new Set(startingElements);
+            workspaceElements = [];
+        }
+
+        function resetGame() {
+            if (confirm('Вы уверены, что хотите начать заново? Весь прогресс будет потерян.')) {
+                localStorage.removeItem('cosmicArchitect');
+                resetToDefaults();
+                updateSidebar();
+                renderWorkspace();
+                updateStats();
+            }
+        }
+
+        // ==================== DRAG-AND-DROP ИЗ SIDEBAR ====================
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const workspace = document.getElementById('workspace');
+            
+            workspace.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+            
+            workspace.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const elementName = e.dataTransfer.getData('elementName');
+                
+                if (elementName) {
+                    const rect = workspace.getBoundingClientRect();
+                    const x = e.clientX - rect.left - 50;
+                    const y = e.clientY - rect.top - 20;
+                    
+                    addToWorkspace(elementName, x, y);
+                }
+            });
+        });
+
+        // ==================== ЗАПУСК ====================
+        
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
